@@ -1,0 +1,5 @@
+/.idea
+/teamcity-plugin-with-kafka-agent/build/
+/teamcity-plugin-with-kafka-server/build/
+/teamcity-plugin-with-kafka-shared/build
+/.gradle

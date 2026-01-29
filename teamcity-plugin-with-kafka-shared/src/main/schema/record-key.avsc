@@ -1,0 +1,12 @@
+{
+  "namespace": "com.example",
+  "type": "record",
+  "name": "RecordKey",
+  "doc": "",
+  "fields": [
+    {
+      "name": "Tcbuildid",
+      "type": "string"
+    }
+  ]
+}

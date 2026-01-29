@@ -1,0 +1,27 @@
+{
+  "namespace": "com.example",
+  "type": "record",
+  "name": "BuildRecord",
+  "doc": "",
+  "fields": [
+    {
+      "name": "Timestamp",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-millis"
+      }
+    },
+    {
+      "name": "Tcbuildid",
+      "type": "string"
+    },
+    {
+      "name": "Description",
+      "type": "string"
+    },
+    {
+      "name": "Tag",
+      "type": "string"
+    }
+  ]
+}

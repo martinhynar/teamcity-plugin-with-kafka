@@ -1,0 +1,87 @@
+version: '3.5'
+services:
+
+  teamcity-agent:
+    image: ${TEAMCITY_AGENT_IMAGE}:${TEAMCITY_VERSION}
+    deploy:
+      replicas: ${TEAMCITY_REPLICAS:-0}
+    container_name: teamcity-agent
+    hostname: teamcity-agent
+    environment:
+      SERVER_URL: "http://teamcity-server:8111"
+    user: root
+    volumes:
+      - ./teamcity-agent/conf:/opt/buildagent/conf
+      - ./teamcity-agent/logs:/opt/buildagent/logs
+    networks:
+      - network
+
+  teamcity-server:
+    image: ${TEAMCITY_SERVER_IMAGE}:${TEAMCITY_VERSION}
+    deploy:
+      replicas: ${TEAMCITY_REPLICAS:-0}
+    container_name: teamcity-server
+    hostname: teamcity-server
+    ports:
+      - 8111:8111
+    user: root
+    volumes:
+      - ./teamcity-server/data:/data/teamcity_server/datadir
+      - ./teamcity-server/logs:/opt/teamcity/logs
+    networks:
+      - network
+
+  zookeeper:
+    image: ${ZOOKEEPER_IMAGE}:${CONFLUENT_PLATFORM_VERSION}
+    container_name: zookeeper
+    hostname: zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    networks:
+      - network
+
+  kafka:
+    image: ${KAFKA_IMAGE}:${CONFLUENT_PLATFORM_VERSION}
+    container_name: kafka
+    hostname: kafka
+    depends_on:
+      - zookeeper
+    networks:
+      - network
+    ports:
+      - 9092:9092
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: 'zookeeper:2181'
+      # Setup 2 listeners
+      # Port 29092 - available for within docker environment - other services will connect here
+      # Port 9092 - published outside to be used by clients
+      KAFKA_ADVERTISED_LISTENERS: 'PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092'
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: 'PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT'
+      KAFKA_LISTENERS: 'PLAINTEXT://kafka:29092,PLAINTEXT_HOST://0.0.0.0:9092'
+      KAFKA_INTER_BROKER_LISTENER_NAME: 'PLAINTEXT'
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+
+  schema-registry:
+    image: ${SCHEMA_REGISTRY_IMAGE}:${CONFLUENT_PLATFORM_VERSION}
+    container_name: schema-registry
+    hostname: schema-registry
+    depends_on:
+      - kafka
+    networks:
+      - network
+    ports:
+      - 8085:8085
+    environment:
+      SCHEMA_REGISTRY_DEBUG: 'true'
+      SCHEMA_REGISTRY_HOST_NAME: schema-registry
+      SCHEMA_REGISTRY_LISTENERS: http://0.0.0.0:8085
+      SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: kafka:29092
+
+networks:
+  network:
+    driver: bridge
