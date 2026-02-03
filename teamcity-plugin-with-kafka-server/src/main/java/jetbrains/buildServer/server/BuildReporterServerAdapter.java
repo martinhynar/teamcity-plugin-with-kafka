@@ -5,6 +5,7 @@ import com.example.RecordKey;
 import com.example.kafka.JsonSerializer;
 import com.example.kafka.JsonSerializerConfig;
 import io.confluent.kafka.serializers.KafkaAvroSerializerConfig;
+import jetbrains.buildServer.messages.Status;
 import jetbrains.buildServer.serverSide.BuildServerAdapter;
 import jetbrains.buildServer.serverSide.SBuildServer;
 import jetbrains.buildServer.serverSide.SRunningBuild;
@@ -133,23 +134,18 @@ public class BuildReporterServerAdapter extends BuildServerAdapter {
         this.sendEvent(key, br);
     }
 
+    @Override
+    public void buildChangedStatus(@NotNull SRunningBuild build, final Status oldStatus, final Status newStatus) {
+        String tcbuildid = String.valueOf(build.getBuildId());
+        LOG.log(Level.FINE, String.format("[%s] Build status changed", tcbuildid));
+        RecordKey key = RecordKey.newBuilder().setTcbuildid(tcbuildid).build();
 
-//    Caused by: java.lang.LinkageError: loader constraint violation: loader jetbrains.buildServer.plugins.classLoaders.PluginStandaloneClassLoader @3a088c57 wants to load class jetbrains.buildServer.messages.Status. A different class with the same name was previously loaded by org.apache.catalina.loader.Parallel
-//    WebappClassLoader @5e1fa5b1. (jetbrains.buildServer.messages.Status is in unnamed module of loader org.apache.catalina.loader.ParallelWebappClassLoader @5e1fa5b1, parent loader java.net.URLClassLoader @3d71d552)
-//
-//    @Override
-//    public void buildChangedStatus(@NotNull SRunningBuild build, final Status oldStatus, final Status newStatus) {
-//        String tcbuildid = String.valueOf(build.getBuildId());
-//        LOG.log(Level.FINE, String.format("[%s] Build status changed", tcbuildid));
-//        RecordKey key = RecordKey.newBuilder().setTcbuildid(tcbuildid).build();
-//
-//        BuildRecord br = BuildRecord.newBuilder()
-//                .setTcbuildid(tcbuildid)
-//                .setTimestamp(Instant.now())
-//                .setDescription("Build changed status: " + newStatus.getText())
-//                .setTag("server")
-//                .build();
-//        this.sendEvent(key, br);
-//    }
-
+        BuildRecord br = BuildRecord.newBuilder()
+                .setTcbuildid(tcbuildid)
+                .setTimestamp(Instant.now())
+                .setDescription("Build changed status: " + newStatus.getText())
+                .setTag("server")
+                .build();
+        this.sendEvent(key, br);
+    }
 }

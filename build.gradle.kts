@@ -83,11 +83,12 @@ project("teamcity-plugin-with-kafka-shared") {
         val implementation by configurations
         val testImplementation by configurations
         val testRuntimeOnly by configurations
+        val compileOnly by configurations
 
         implementation(rootProject.libs.bundles.jackson)
         implementation(rootProject.libs.bundles.kafka)
         implementation(rootProject.libs.avro)
-        implementation("org.jetbrains.teamcity:common:${teamcityVersion}")
+        compileOnly("org.jetbrains.teamcity:common:${teamcityVersion}")
 
         testImplementation(rootProject.libs.junit.jupiter)
         testRuntimeOnly("org.junit.platform:junit-platform-launcher")
