@@ -4,7 +4,9 @@ import com.example.BuildRecord;
 import com.example.RecordKey;
 import com.example.kafka.JsonSerializer;
 import com.example.kafka.JsonSerializerConfig;
+import io.confluent.kafka.serializers.KafkaAvroSerializer;
 import io.confluent.kafka.serializers.KafkaAvroSerializerConfig;
+import io.confluent.kafka.serializers.context.NullContextNameStrategy;
 import jetbrains.buildServer.messages.Status;
 import jetbrains.buildServer.serverSide.BuildServerAdapter;
 import jetbrains.buildServer.serverSide.SBuildServer;
@@ -13,6 +15,7 @@ import org.apache.kafka.clients.producer.KafkaProducer;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.clients.producer.RecordMetadata;
+import org.apache.kafka.common.serialization.Serializer;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 
@@ -37,7 +40,7 @@ public class BuildReporterServerAdapter extends BuildServerAdapter {
     }
 
 
-    private KafkaProducer<RecordKey, BuildRecord> createAvroProducer(String clientId, String bootstrapServers, String schemaRegistryUrl, String schemaRegistryCredentials) {
+    private KafkaProducer<RecordKey, BuildRecord> createAvroProducerStandardWay(String clientId, String bootstrapServers, String schemaRegistryUrl, String schemaRegistryCredentials) {
         KafkaProducer<RecordKey, BuildRecord> producer;
 
 
@@ -58,6 +61,34 @@ public class BuildReporterServerAdapter extends BuildServerAdapter {
         return producer;
     }
 
+    private KafkaProducer<RecordKey, BuildRecord> createAvroProducerManually(String clientId, String bootstrapServers, String schemaRegistryUrl, String schemaRegistryCredentials) {
+        Properties config = new Properties();
+        config.put(ProducerConfig.CLIENT_ID_CONFIG, clientId);
+        config.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
+//        config.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, io.confluent.kafka.serializers.KafkaAvroSerializer.class.getName());
+//        config.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, io.confluent.kafka.serializers.KafkaAvroSerializer.class.getName());
+
+//        When Schema Registry authentication is enabled
+//        config.put(SchemaRegistryClientConfig.BASIC_AUTH_CREDENTIALS_SOURCE, "USER_INFO");
+//        config.put(SchemaRegistryClientConfig.USER_INFO_CONFIG, schemaRegistryCredentials);
+        config.put(KafkaAvroSerializerConfig.SCHEMA_REGISTRY_URL_CONFIG, schemaRegistryUrl);
+        config.put(ProducerConfig.ACKS_CONFIG, "all");
+
+        KafkaProducer<RecordKey, BuildRecord> producer = null;
+        try {
+            Map<String, Object> configs = new HashMap<>();
+            KafkaAvroSerializer keySerializer = new KafkaAvroSerializer();
+            keySerializer.configure(configs, true);
+
+            KafkaAvroSerializer valueSerializer = new KafkaAvroSerializer();
+            valueSerializer.configure(configs, false);
+
+            producer = new KafkaProducer<>(config, keySerializer, (Serializer) valueSerializer);
+        } catch (Throwable e) {
+            LOG.log(Level.SEVERE, String.format("%s", e.getCause()));
+        }
+        return producer;
+    }
 
     private KafkaProducer<RecordKey, BuildRecord> createAvroProducerJson(String clientId, String bootstrapServers) {
 
@@ -89,7 +120,7 @@ public class BuildReporterServerAdapter extends BuildServerAdapter {
 
         // This one is for reference where Avro is encoded as simple json, therefore no Schema Registry involved
 //        this.producer = createAvroProducerJson(clientId, bootstrapServers);
-        this.producer = createAvroProducer(clientId, bootstrapServers, schemaRegistryUrl, schemaRegistryCredentials);
+        this.producer = createAvroProducerManually(clientId, bootstrapServers, schemaRegistryUrl, schemaRegistryCredentials);
 
         LOG.info("Kafka producer created");
     }
